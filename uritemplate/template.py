@@ -110,8 +110,78 @@ class URITemplate:
         def replace_all(match: "re.Match[str]") -> str:
             return expanded.get(match.groups()[0], "")
 
+        var_by_orig = {v.original: v for v in self.variables}
+
+        def _is_safe_default(val: t.Any) -> bool:
+            if isinstance(val, bool) or not isinstance(val, (str, int, float)):
+                return False
+            s = str(val)
+            return bool(s) and "," not in s and "}" not in s and "{" not in s
+
+        def _partial_expr(v: variable.URIVariable) -> str:
+            op = v.operator
+            op_str = op.value
+            raw_list = v.original[len(op_str) :] if op_str else v.original
+            raw_specs = raw_list.split(",")
+            bound_flags = [
+                (name in expansion and expansion[name] is not None)
+                for name, _ in v.variables
+            ]
+            if not any(bound_flags):
+                return "{%s}" % v.original
+            if all(bound_flags):
+                return expanded.get(v.original, "")
+
+            # For operators where prefix == separator (/, ., ;, &), each
+            # variable slot is independent and can be emitted in order.
+            independent_ops = {
+                variable.Operator.form_style_query_continuation,
+                variable.Operator.path_segment,
+                variable.Operator.label_with_dot_prefix,
+                variable.Operator.path_style_parameter,
+            }
+            if op in independent_ops:
+                parts: t.List[str] = []
+                for spec, is_bound in zip(raw_specs, bound_flags):
+                    if is_bound:
+                        sub = variable.URIVariable(f"{op_str}{spec}")
+                        parts.append(sub.expand(expansion).get(sub.original, ""))
+                    else:
+                        parts.append("{%s%s}" % (op_str, spec))
+                return "".join(parts)
+
+            # For '?' (prefix='?', separator='&'), expand any contiguous
+            # leading bound variables directly and transition to '&' once a
+            # non-empty query parameter has been emitted.
+            out_parts: t.List[str] = []
+            cur_op = op_str
+            idx = 0
+            if op == variable.Operator.form_style_query:
+                while idx < len(v.variables) and bound_flags[idx]:
+                    sub = variable.URIVariable(f"{cur_op}{raw_specs[idx]}")
+                    part = sub.expand(expansion).get(sub.original, "")
+                    if part:
+                        out_parts.append(part)
+                        cur_op = "&"
+                    idx += 1
+            if idx < len(v.variables):
+                rebuilt: t.List[str] = []
+                for j in range(idx, len(v.variables)):
+                    name, _ = v.variables[j]
+                    spec = raw_specs[j]
+                    if bound_flags[j] and _is_safe_default(expansion[name]):
+                        base_spec = spec.split("=", 1)[0]
+                        rebuilt.append(f"{base_spec}={expansion[name]}")
+                    else:
+                        rebuilt.append(spec)
+                out_parts.append("{%s%s}" % (cur_op, ",".join(rebuilt)))
+            return "".join(out_parts)
+
         def replace_partial(match: "re.Match[str]") -> str:
             match_group = match.groups()[0]
+            v = var_by_orig.get(match_group)
+            if v is not None:
+                return _partial_expr(v)
             var = "{%s}" % match_group
             return expanded.get(match_group) or var
 
