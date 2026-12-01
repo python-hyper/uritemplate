@@ -113,7 +113,9 @@ class URITemplate:
         var_by_orig = {v.original: v for v in self.variables}
 
         def _is_safe_default(val: t.Any) -> bool:
-            if isinstance(val, bool) or not isinstance(val, (str, int, float)):
+            if isinstance(val, bool) or not isinstance(
+                val, (str, int, float)
+            ):
                 return False
             s = str(val)
             return bool(s) and "," not in s and "}" not in s and "{" not in s
@@ -145,9 +147,11 @@ class URITemplate:
                 for spec, is_bound in zip(raw_specs, bound_flags):
                     if is_bound:
                         sub = variable.URIVariable(f"{op_str}{spec}")
-                        parts.append(sub.expand(expansion).get(sub.original, ""))
+                        parts.append(
+                            sub.expand(expansion).get(sub.original, "")
+                        )
                     else:
-                        parts.append("{%s%s}" % (op_str, spec))
+                        parts.append("{{{}{}}}".format(op_str, spec))
                 return "".join(parts)
 
             # For '?' (prefix='?', separator='&'), expand any contiguous
@@ -174,7 +178,7 @@ class URITemplate:
                         rebuilt.append(f"{base_spec}={expansion[name]}")
                     else:
                         rebuilt.append(spec)
-                out_parts.append("{%s%s}" % (cur_op, ",".join(rebuilt)))
+                out_parts.append("{{{}{}}}".format(cur_op, ",".join(rebuilt)))
             return "".join(out_parts)
 
         def replace_partial(match: "re.Match[str]") -> str:
