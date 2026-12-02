@@ -112,7 +112,7 @@ class URITemplate:
 
         var_by_orig = {v.original: v for v in self.variables}
 
-        def _is_safe_default(val: t.Any) -> bool:
+        def _is_safe_default(val: variable.VariableValue) -> bool:
             if isinstance(val, bool) or not isinstance(
                 val, (str, int, float)
             ):
@@ -130,7 +130,7 @@ class URITemplate:
                 for name, _ in v.variables
             ]
             if not any(bound_flags):
-                return "{%s}" % v.original
+                return f"{{{v.original}}}"
             if all(bound_flags):
                 return expanded.get(v.original, "")
 
@@ -143,7 +143,7 @@ class URITemplate:
                 variable.Operator.path_style_parameter,
             }
             if op in independent_ops:
-                parts: t.List[str] = []
+                parts: list[str] = []
                 for spec, is_bound in zip(raw_specs, bound_flags):
                     if is_bound:
                         sub = variable.URIVariable(f"{op_str}{spec}")
@@ -151,13 +151,13 @@ class URITemplate:
                             sub.expand(expansion).get(sub.original, "")
                         )
                     else:
-                        parts.append("{{{}{}}}".format(op_str, spec))
+                        parts.append(f"{{{op_str}{spec}}}")
                 return "".join(parts)
 
             # For '?' (prefix='?', separator='&'), expand any contiguous
             # leading bound variables directly and transition to '&' once a
             # non-empty query parameter has been emitted.
-            out_parts: t.List[str] = []
+            out_parts: list[str] = []
             cur_op = op_str
             idx = 0
             if op == variable.Operator.form_style_query:
@@ -169,7 +169,7 @@ class URITemplate:
                         cur_op = "&"
                     idx += 1
             if idx < len(v.variables):
-                rebuilt: t.List[str] = []
+                rebuilt: list[str] = []
                 for j in range(idx, len(v.variables)):
                     name, _ = v.variables[j]
                     spec = raw_specs[j]
@@ -178,7 +178,8 @@ class URITemplate:
                         rebuilt.append(f"{base_spec}={expansion[name]}")
                     else:
                         rebuilt.append(spec)
-                out_parts.append("{{{}{}}}".format(cur_op, ",".join(rebuilt)))
+                joined = ",".join(rebuilt)
+                out_parts.append(f"{{{cur_op}{joined}}}")
             return "".join(out_parts)
 
         def replace_partial(match: "re.Match[str]") -> str:
