@@ -630,6 +630,53 @@ class TestAPI(unittest.TestCase):
             URITemplate("https://api.github.com/users/sigmavirus24{/other}"),
         )
 
+    def test_partial_multi_variable_expressions(self) -> None:
+        # Query operator (?): leading bound var transitions remaining vars to &
+        t_query = URITemplate("https://example.com/search{?a,b,c}")
+        self.assertEqual(
+            t_query.partial(a="1").expand(b="2", c="3"),
+            t_query.expand(a="1", b="2", c="3"),
+        )
+        self.assertEqual(
+            t_query.partial(a="1").expand(),
+            t_query.expand(a="1"),
+        )
+        self.assertEqual(
+            t_query.partial(b="2").expand(a="1", c="3"),
+            t_query.expand(a="1", b="2", c="3"),
+        )
+        self.assertEqual(
+            t_query.partial(a=[], b="2").expand(c="3"),
+            t_query.expand(a=[], b="2", c="3"),
+        )
+
+        # Independent operators (/, ., ;, &): preserve unbound vars & special chars
+        t_path = URITemplate("https://example.com{/a,b,c}")
+        self.assertEqual(
+            t_path.partial(b="x,y").expand(a="1", c="3"),
+            t_path.expand(a="1", b="x,y", c="3"),
+        )
+        t_dot = URITemplate("https://example{.a,b}")
+        self.assertEqual(
+            t_dot.partial(a="co").expand(b="uk"),
+            t_dot.expand(a="co", b="uk"),
+        )
+        t_semi = URITemplate("https://example.com{;a,b}")
+        self.assertEqual(
+            t_semi.partial(b="2").expand(a="1"),
+            t_semi.expand(a="1", b="2"),
+        )
+        t_amp = URITemplate("https://example.com?x=0{&a,b}")
+        self.assertEqual(
+            t_amp.partial(b="2").expand(a="1"),
+            t_amp.expand(a="1", b="2"),
+        )
+        t_simple = URITemplate("https://example.com/{a,b}")
+        self.assertEqual(
+            t_simple.partial(a="1").expand(b="2"),
+            t_simple.expand(a="1", b="2"),
+        )
+
     def test_variables(self) -> None:
         self.assertEqual(
             variables(self.uri), URITemplate(self.uri).variable_names
