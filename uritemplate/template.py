@@ -23,6 +23,30 @@ from uritemplate import variable
 
 template_re = re.compile("{([^}]+)}")
 
+#: Characters that may appear verbatim in a URI (RFC 3986 unreserved and
+#: reserved characters, plus "%" so that existing pct-encoded triplets are
+#: left alone).  Everything else in a template's literal text has to be
+#: percent-encoded, as required by RFC 6570 section 3.1.
+literal_safe = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    "abcdefghijklmnopqrstuvwxyz"
+    "0123456789"
+    "-._~:/?#[]@!$&'()*+,;=%"
+)
+
+
+def _encode_literal(text: str) -> str:
+    """Percent-encode any literal character that is not allowed in a URI."""
+    if text.isascii() and all(char in literal_safe for char in text):
+        return text
+    encoded = []
+    for char in text:
+        if char in literal_safe:
+            encoded.append(char)
+        else:
+            encoded.extend("%%%02X" % byte for byte in char.encode("utf-8"))
+    return "".join(encoded)
+
 
 def _merge(
     var_dict: t.Optional[variable.VariableValueMapping],
@@ -100,24 +124,28 @@ class URITemplate:
         self, var_dict: variable.VariableValueMapping, replace: bool
     ) -> str:
         if not self.variables:
-            return self.uri
+            return _encode_literal(self.uri)
 
         expansion = var_dict
         expanded: t.Dict[str, str] = {}
         for v in self.variables:
             expanded.update(v.expand(expansion))
 
-        def replace_all(match: "re.Match[str]") -> str:
-            return expanded.get(match.groups()[0], "")
-
-        def replace_partial(match: "re.Match[str]") -> str:
+        parts: t.List[str] = []
+        position = 0
+        for match in template_re.finditer(self.uri):
+            start = match.start()
+            parts.append(_encode_literal(self.uri[position:start]))
             match_group = match.groups()[0]
-            var = "{%s}" % match_group
-            return expanded.get(match_group) or var
-
-        replace_func = replace_partial if replace else replace_all
-
-        return template_re.sub(replace_func, self.uri)
+            if replace:
+                parts.append(
+                    expanded.get(match_group) or "{%s}" % match_group
+                )
+            else:
+                parts.append(expanded.get(match_group, ""))
+            position = match.end()
+        parts.append(_encode_literal(self.uri[position:]))
+        return "".join(parts)
 
     def expand(
         self,

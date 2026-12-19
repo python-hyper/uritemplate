@@ -450,6 +450,30 @@ class TestURITemplate(unittest.TestCase, metaclass=RFCTemplateExamples):
             t.expand({"repo": "github3.py"}, user="sigmavirus24"), expanded
         )
 
+    def test_expand_percent_encodes_non_uri_literals(self) -> None:
+        """
+        Literal text that is not allowed in a URI is percent-encoded.
+
+        RFC 6570 section 3.1.
+        """
+        t = URITemplate("café/{var}")
+        self.assertEqual(t.expand(var="value"), "caf%C3%A9/value")
+        self.assertEqual(
+            expand("café/{var}", {"var": "value"}), "caf%C3%A9/value"
+        )
+
+    def test_expand_keeps_uri_safe_literals(self) -> None:
+        uri = "https://example.com/a%20b,c;d=e?f=g&h=i{/x}"
+        self.assertEqual(
+            URITemplate(uri).expand(x="1"),
+            "https://example.com/a%20b,c;d=e?f=g&h=i/1",
+        )
+
+    def test_partial_encodes_literals_and_keeps_expressions(self) -> None:
+        t = URITemplate("café/{var}")
+        self.assertEqual(str(t.partial()), "caf%C3%A9/{var}")
+        self.assertEqual(t.partial().expand(var="value"), "caf%C3%A9/value")
+
     def test_str_repr(self) -> None:
         uri = "https://api.github.com{/endpoint}"
         t = URITemplate(uri)
