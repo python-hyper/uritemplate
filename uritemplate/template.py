@@ -17,11 +17,35 @@ What do you do?
 
 import re
 import typing as t
+import urllib.parse
 
 from uritemplate import orderedset
 from uritemplate import variable
 
 template_re = re.compile("{([^}]+)}")
+literal_re = re.compile(
+    r"%(?![0-9A-Fa-f]{2})|[^%"
+    + re.escape(
+        variable._UNRESERVED_CHARACTERS + variable._RESERVED_CHARACTERS
+    )
+    + r"]"
+)
+
+
+def _quote_literal(match: "re.Match[str]") -> str:
+    return urllib.parse.quote(match.group(0), safe="")
+
+
+def _encode_literal_parts(uri: str) -> str:
+    """Percent-encode non-URI characters in literal template segments."""
+    parts: t.List[str] = []
+    last_end = 0
+    for match in template_re.finditer(uri):
+        parts.append(literal_re.sub(_quote_literal, uri[last_end : match.start()]))
+        parts.append(match.group(0))
+        last_end = match.end()
+    parts.append(literal_re.sub(_quote_literal, uri[last_end:]))
+    return "".join(parts)
 
 
 def _merge(
@@ -99,8 +123,9 @@ class URITemplate:
     def _expand(
         self, var_dict: variable.VariableValueMapping, replace: bool
     ) -> str:
+        encoded_uri = _encode_literal_parts(self.uri)
         if not self.variables:
-            return self.uri
+            return encoded_uri
 
         expansion = var_dict
         expanded: t.Dict[str, str] = {}
@@ -117,7 +142,7 @@ class URITemplate:
 
         replace_func = replace_partial if replace else replace_all
 
-        return template_re.sub(replace_func, self.uri)
+        return template_re.sub(replace_func, encoded_uri)
 
     def expand(
         self,
