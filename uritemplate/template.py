@@ -41,7 +41,9 @@ def _encode_literal_parts(uri: str) -> str:
     parts: t.List[str] = []
     last_end = 0
     for match in template_re.finditer(uri):
-        parts.append(literal_re.sub(_quote_literal, uri[last_end : match.start()]))
+        parts.append(
+            literal_re.sub(_quote_literal, uri[last_end : match.start()])
+        )
         parts.append(match.group(0))
         last_end = match.end()
     parts.append(literal_re.sub(_quote_literal, uri[last_end:]))

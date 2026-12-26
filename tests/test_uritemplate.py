@@ -677,9 +677,7 @@ class LiteralEncodingTests(unittest.TestCase):
         self.assertEqual(expand("café"), "caf%C3%A9")
 
     def test_literal_spaces_and_invalid_percent_are_encoded(self):
-        self.assertEqual(
-            expand("a b/{var}", {"var": "value"}), "a%20b/value"
-        )
+        self.assertEqual(expand("a b/{var}", {"var": "value"}), "a%20b/value")
         self.assertEqual(
             expand("a%20b%zz/{var}", {"var": "value"}),
             "a%20b%25zz/value",
