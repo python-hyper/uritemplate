@@ -491,6 +491,11 @@ class URIVariable:
             if value is None:
                 continue
 
+            # A list or associative array with no members is undefined, just
+            # like a missing variable (RFC 6570, section 2.3).
+            if (list_test(value) or dict_test(value)) and not value:
+                continue
+
             expanded = None
             if (
                 self.operator == Operator.path_segment
