@@ -17,6 +17,7 @@ What do you do?
 
 import collections.abc
 import enum
+import re
 import string
 import typing as t
 import urllib.parse
@@ -38,6 +39,10 @@ _UNRESERVED_CHARACTERS: t.Final[str] = (
 _GEN_DELIMS: t.Final[str] = ":/?#[]@"
 _SUB_DELIMS: t.Final[str] = "!$&'()*+,;="
 _RESERVED_CHARACTERS: t.Final[str] = f"{_GEN_DELIMS}{_SUB_DELIMS}"
+_VARCHAR = r"(?:[A-Za-z0-9_]|%[0-9A-Fa-f]{2})"
+_VARNAME_RE: t.Final[re.Pattern[str]] = re.compile(
+    rf"{_VARCHAR}(?:\.?{_VARCHAR})*"
+)
 
 
 class Operator(enum.Enum):
@@ -258,6 +263,9 @@ class URIVariable:
             if ":" in name:
                 name, prefix_str = tuple(name.split(":", 1))
                 prefix = int(prefix_str, 10)
+
+            if not _VARNAME_RE.fullmatch(name):
+                raise ValueError(f"Invalid variable name: {name!r}")
 
             if default_val:
                 self.defaults[name] = default_val
