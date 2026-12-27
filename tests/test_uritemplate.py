@@ -590,6 +590,36 @@ class TestURITemplate(unittest.TestCase, metaclass=RFCTemplateExamples):
         self.assertEqual(args, {})
 
 
+class TestVariableNameValidation(unittest.TestCase):
+    def test_valid_variable_names(self) -> None:
+        for template in (
+            "{var}",
+            "{var_name}",
+            "{var.name}",
+            "{var1.name_2}",
+            "{Stra%C3%9Fe}",
+            "{a,b.c,d_e}",
+            "{+var:3}",
+            "{/var*}",
+        ):
+            self.assertIsInstance(URITemplate(template), URITemplate)
+
+    def test_invalid_variable_names(self) -> None:
+        for template in (
+            "{var-name}",
+            "{var name}",
+            "{a..b}",
+            "{..name}",
+            "{name.}",
+            "{var$}",
+            "{%ZZ}",
+            "{a,}",
+        ):
+            with self.subTest(template=template):
+                with self.assertRaises(ValueError):
+                    URITemplate(template)
+
+
 class TestVariableModule(unittest.TestCase):
     def test_is_list_of_tuples(self) -> None:
         a_list = [(1, 2), (3, 4)]
