@@ -576,6 +576,33 @@ class TestURITemplate(unittest.TestCase, metaclass=RFCTemplateExamples):
             t.variables[0]._string_expansion("foo", None, False, False), None
         )
 
+    def test_empty_list_and_dict_are_undefined(self) -> None:
+        """
+        RFC 6570 section 2.3 treats a list or associative array with no
+        members as undefined, so it is skipped like a missing variable.
+        """
+        values: variable.VariableValueMapping = {
+            "x": "a",
+            "y": "b",
+            "list": [],
+            "keys": {},
+        }
+        for template, expected in [
+            ("{x,list,y}", "a,b"),
+            ("{x,keys,y}", "a,b"),
+            ("{+x,list,y}", "a,b"),
+            ("{#list}", ""),
+            ("{#keys}", ""),
+            ("{;list}", ""),
+            ("{;keys}", ""),
+            ("{;x,list,y}", ";x=a;y=b"),
+            ("{?x,list,keys,y}", "?x=a&y=b"),
+        ]:
+            with self.subTest(template=template):
+                self.assertEqual(
+                    URITemplate(template).expand(values), expected
+                )
+
     def test_hashability(self) -> None:
         t = URITemplate("{foo}")
         u = URITemplate("{foo}")
